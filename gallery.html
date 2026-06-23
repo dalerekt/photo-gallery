@@ -1,0 +1,508 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>My Gallery</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #f7f7f5;
+    --surface: #ffffff;
+    --border: #e4e4e0;
+    --border-soft: #efefeb;
+    --text: #1a1a18;
+    --text-soft: #6b6b66;
+    --accent: #2563eb;
+    --accent-bg: #eff6ff;
+    --danger: #dc2626;
+    --danger-bg: #fef2f2;
+    --radius: 10px;
+    --radius-sm: 6px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Inter', sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; }
+  a { color: inherit; text-decoration: none; }
+
+  /* LAYOUT */
+  .app { display: grid; grid-template-columns: 240px 1fr; min-height: 100vh; }
+  @media (max-width: 680px) { .app { grid-template-columns: 1fr; } }
+
+  /* SIDEBAR */
+  .sidebar {
+    background: var(--surface);
+    border-right: 1px solid var(--border);
+    padding: 20px 0;
+    display: flex; flex-direction: column;
+    position: sticky; top: 0; height: 100vh; overflow-y: auto;
+  }
+  .sidebar-logo { padding: 0 18px 18px; font-size: 1.1rem; font-weight: 600; border-bottom: 1px solid var(--border-soft); }
+  .sidebar-logo span { color: var(--accent); }
+  .sidebar-section { padding: 14px 18px 6px; font-size: 11px; font-weight: 600; color: var(--text-soft); letter-spacing: .06em; text-transform: uppercase; }
+  .folder-list { list-style: none; padding: 4px 0; }
+  .folder-item { display: flex; align-items: center; gap: 8px; padding: 7px 18px; cursor: pointer; font-size: 13.5px; border-left: 3px solid transparent; transition: background .12s; position: relative; }
+  .folder-item:hover { background: var(--bg); }
+  .folder-item.active { background: var(--accent-bg); border-left-color: var(--accent); color: var(--accent); font-weight: 500; }
+  .folder-item svg { flex-shrink: 0; }
+  .folder-name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .folder-count { font-size: 11px; color: var(--text-soft); background: var(--border-soft); padding: 1px 7px; border-radius: 10px; }
+  .folder-item.active .folder-count { background: #dbeafe; color: var(--accent); }
+  .folder-actions { display: none; gap: 2px; }
+  .folder-item:hover .folder-actions { display: flex; }
+  .folder-actions button { background: none; border: none; cursor: pointer; padding: 3px; border-radius: 4px; color: var(--text-soft); display: flex; align-items: center; }
+  .folder-actions button:hover { background: var(--border); }
+  .folder-actions button.del:hover { background: var(--danger-bg); color: var(--danger); }
+  .new-folder-btn { margin: 10px 14px 0; display: flex; align-items: center; gap: 7px; padding: 8px 12px; border: 1.5px dashed var(--border); border-radius: var(--radius-sm); cursor: pointer; font-size: 13px; color: var(--text-soft); background: none; width: calc(100% - 28px); transition: all .12s; }
+  .new-folder-btn:hover { border-color: var(--accent); color: var(--accent); background: var(--accent-bg); }
+
+  /* MAIN */
+  .main { padding: 24px; }
+  .topbar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 20px; }
+  .topbar h1 { font-size: 1.25rem; font-weight: 600; flex: 0 0 auto; margin-right: 4px; }
+  .search-wrap { position: relative; flex: 1; min-width: 160px; }
+  .search-wrap svg { position: absolute; left: 10px; top: 50%; transform: translateY(-50%); color: var(--text-soft); pointer-events: none; }
+  .search-wrap input { width: 100%; padding: 8px 12px 8px 34px; border: 1px solid var(--border); border-radius: var(--radius-sm); font-size: 13.5px; background: var(--surface); color: var(--text); outline: none; }
+  .search-wrap input:focus { border-color: var(--accent); }
+  .sort-wrap { position: relative; }
+  .sort-btn { display: flex; align-items: center; gap: 6px; padding: 8px 12px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface); cursor: pointer; font-size: 13px; color: var(--text); white-space: nowrap; }
+  .sort-btn:hover { border-color: #aaa; }
+  .sort-dropdown { display: none; position: absolute; right: 0; top: calc(100% + 6px); background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); min-width: 185px; z-index: 20; box-shadow: 0 4px 16px rgba(0,0,0,.08); overflow: hidden; }
+  .sort-dropdown.open { display: block; }
+  .sort-group { font-size: 11px; font-weight: 600; color: var(--text-soft); padding: 8px 14px 4px; letter-spacing: .06em; text-transform: uppercase; }
+  .sort-opt { display: flex; align-items: center; justify-content: space-between; padding: 8px 14px; font-size: 13px; cursor: pointer; }
+  .sort-opt:hover { background: var(--bg); }
+  .sort-opt.active { font-weight: 500; }
+  .sort-sep { height: 1px; background: var(--border-soft); margin: 4px 0; }
+  .count-badge { font-size: 12px; color: var(--text-soft); }
+
+  /* GRID */
+  .photo-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(175px, 1fr)); gap: 10px; }
+  .photo-card { border-radius: var(--radius); overflow: hidden; border: 1px solid var(--border); background: var(--surface); cursor: pointer; position: relative; }
+  .photo-card img { width: 100%; aspect-ratio: 1; object-fit: cover; display: block; transition: transform .3s ease; }
+  .photo-card:hover img { transform: scale(1.05); }
+  .photo-card-meta { padding: 8px 10px; }
+  .photo-card-title { font-size: 13px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .photo-card-sub { font-size: 11px; color: var(--text-soft); margin-top: 2px; }
+  .photo-card-check { position: absolute; top: 7px; left: 7px; display: none; }
+  .select-mode .photo-card-check { display: block; }
+  .select-mode .photo-card { cursor: default; }
+  .select-mode .photo-card img { cursor: pointer; }
+  .empty-state { text-align: center; padding: 4rem 2rem; color: var(--text-soft); }
+  .empty-state svg { margin-bottom: 12px; opacity: .35; }
+  .empty-state p { font-size: 14px; }
+
+  /* SELECTION BAR */
+  .sel-bar { display: none; align-items: center; gap: 10px; background: var(--text); color: #fff; padding: 10px 16px; border-radius: var(--radius); margin-bottom: 16px; font-size: 13.5px; flex-wrap: wrap; }
+  .sel-bar.show { display: flex; }
+  .sel-bar span { flex: 1; }
+  .sel-bar button { background: rgba(255,255,255,.15); border: none; color: #fff; padding: 6px 14px; border-radius: var(--radius-sm); cursor: pointer; font-size: 13px; }
+  .sel-bar button:hover { background: rgba(255,255,255,.25); }
+  .sel-bar button.danger { background: var(--danger); }
+  .sel-bar button.danger:hover { background: #b91c1c; }
+
+  /* MODAL */
+  .modal-bg { display: none; position: fixed; inset: 0; background: rgba(0,0,0,.45); z-index: 50; align-items: center; justify-content: center; }
+  .modal-bg.open { display: flex; }
+  .modal { background: var(--surface); border-radius: var(--radius); padding: 22px 24px; width: 340px; max-width: 92vw; }
+  .modal h3 { font-size: 1rem; font-weight: 600; margin-bottom: 14px; }
+  .modal input { width: 100%; padding: 9px 12px; border: 1px solid var(--border); border-radius: var(--radius-sm); font-size: 14px; outline: none; margin-bottom: 14px; }
+  .modal input:focus { border-color: var(--accent); }
+  .modal-actions { display: flex; justify-content: flex-end; gap: 8px; }
+  .modal-actions button { padding: 8px 18px; border-radius: var(--radius-sm); font-size: 13.5px; cursor: pointer; border: 1px solid var(--border); background: var(--surface); }
+  .modal-actions button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .modal-actions button.primary:hover { background: #1d4ed8; }
+  .modal-select { width: 100%; padding: 9px 12px; border: 1px solid var(--border); border-radius: var(--radius-sm); font-size: 14px; outline: none; margin-bottom: 14px; background: var(--surface); }
+
+  /* LIGHTBOX */
+  .lb { display: none; position: fixed; inset: 0; background: rgba(0,0,0,.92); z-index: 100; align-items: center; justify-content: center; flex-direction: column; gap: 14px; }
+  .lb.open { display: flex; }
+  .lb img { max-width: 88vw; max-height: 72vh; object-fit: contain; border-radius: var(--radius); }
+  .lb-meta { color: #fff; text-align: center; }
+  .lb-meta p { font-size: 13px; opacity: .6; margin-top: 3px; }
+  .lb-close { position: fixed; top: 18px; right: 20px; background: rgba(255,255,255,.12); border: none; color: #fff; width: 36px; height: 36px; border-radius: 50%; cursor: pointer; font-size: 18px; display: flex; align-items: center; justify-content: center; }
+  .lb-close:hover { background: rgba(255,255,255,.22); }
+  .lb-nav { display: flex; gap: 14px; }
+  .lb-nav button { background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.2); color: #fff; padding: 7px 20px; border-radius: var(--radius-sm); cursor: pointer; font-size: 13px; display: flex; align-items: center; gap: 6px; }
+  .lb-nav button:hover { background: rgba(255,255,255,.22); }
+</style>
+</head>
+<body>
+
+<div class="app">
+
+  <!-- SIDEBAR -->
+  <aside class="sidebar">
+    <div class="sidebar-logo">📷 <span>My</span>Gallery</div>
+    <div class="sidebar-section">Library</div>
+    <ul class="folder-list" id="folderList"></ul>
+    <button class="new-folder-btn" id="newFolderBtn">
+      <svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
+      New folder
+    </button>
+  </aside>
+
+  <!-- MAIN -->
+  <main class="main">
+    <div class="topbar">
+      <h1 id="folderTitle">All Photos</h1>
+      <div class="search-wrap">
+        <svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
+        <input type="text" id="searchInput" placeholder="Search photos...">
+      </div>
+      <div class="sort-wrap">
+        <button class="sort-btn" id="sortBtn">
+          <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M3 6h18M7 12h10M11 18h2"/></svg>
+          <span id="sortLabel">Newest</span>
+          <svg width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg>
+        </button>
+        <div class="sort-dropdown" id="sortDropdown">
+          <div class="sort-group">Date</div>
+          <div class="sort-opt active" data-sort="newest">Newest first <span>✓</span></div>
+          <div class="sort-opt" data-sort="oldest">Oldest first</div>
+          <div class="sort-sep"></div>
+          <div class="sort-group">Name</div>
+          <div class="sort-opt" data-sort="az">A → Z</div>
+          <div class="sort-opt" data-sort="za">Z → A</div>
+          <div class="sort-sep"></div>
+          <div class="sort-group">Category</div>
+          <div class="sort-opt" data-sort="cat">By category</div>
+        </div>
+      </div>
+      <span class="count-badge" id="countBadge"></span>
+    </div>
+
+    <div class="sel-bar" id="selBar">
+      <span id="selCount">0 selected</span>
+      <button id="moveBtn">Move to folder</button>
+      <button class="danger" id="deleteSelBtn">Delete</button>
+      <button id="cancelSelBtn">Cancel</button>
+    </div>
+
+    <div class="photo-grid" id="photoGrid"></div>
+    <div class="empty-state" id="emptyState" style="display:none;">
+      <svg width="48" height="48" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>
+      <p>No photos found.</p>
+    </div>
+  </main>
+</div>
+
+<!-- LIGHTBOX -->
+<div class="lb" id="lb">
+  <button class="lb-close" id="lbClose">✕</button>
+  <img id="lbImg" src="" alt="">
+  <div class="lb-meta"><strong id="lbTitle"></strong><p id="lbSub"></p></div>
+  <div class="lb-nav">
+    <button id="lbPrev">← Prev</button>
+    <button id="lbNext">Next →</button>
+  </div>
+</div>
+
+<!-- MODAL: new/rename folder -->
+<div class="modal-bg" id="folderModal">
+  <div class="modal">
+    <h3 id="modalTitle">New folder</h3>
+    <input type="text" id="folderInput" placeholder="Folder name...">
+    <div class="modal-actions">
+      <button id="modalCancel">Cancel</button>
+      <button class="primary" id="modalConfirm">Create</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL: move photos -->
+<div class="modal-bg" id="moveModal">
+  <div class="modal">
+    <h3>Move to folder</h3>
+    <select class="modal-select" id="moveSelect"></select>
+    <div class="modal-actions">
+      <button id="moveCancelBtn">Cancel</button>
+      <button class="primary" id="moveConfirmBtn">Move</button>
+    </div>
+  </div>
+</div>
+
+<script>
+let photos = [
+  {id:1,title:"Morning mist",cat:"Nature",folder:"all",date:12,src:"https://images.unsplash.com/photo-1506905925346-21bda4d32df4?w=500&q=80"},
+  {id:2,title:"City at dusk",cat:"Urban",folder:"all",date:9,src:"https://images.unsplash.com/photo-1477959858617-67f85cf4f1df?w=500&q=80"},
+  {id:3,title:"Ramen bowl",cat:"Food",folder:"all",date:5,src:"https://images.unsplash.com/photo-1569050467447-ce54b3bbc37d?w=500&q=80"},
+  {id:4,title:"Forest path",cat:"Nature",folder:"all",date:11,src:"https://images.unsplash.com/photo-1448375240586-882707db888b?w=500&q=80"},
+  {id:5,title:"Street market",cat:"Urban",folder:"all",date:3,src:"https://images.unsplash.com/photo-1555396273-367ea4eb4db5?w=500&q=80"},
+  {id:6,title:"Sushi plate",cat:"Food",folder:"all",date:7,src:"https://images.unsplash.com/photo-1617196034183-421b4040ed20?w=500&q=80"},
+  {id:7,title:"Mountain lake",cat:"Nature",folder:"all",date:10,src:"https://images.unsplash.com/photo-1501854140801-50d01698950b?w=500&q=80"},
+  {id:8,title:"Night bridge",cat:"Urban",folder:"all",date:2,src:"https://images.unsplash.com/photo-1494783367193-149034c05e8f?w=500&q=80"},
+  {id:9,title:"Flat lay brunch",cat:"Food",folder:"all",date:8,src:"https://images.unsplash.com/photo-1504674900247-0877df9cc836?w=500&q=80"},
+  {id:10,title:"Autumn leaves",cat:"Nature",folder:"all",date:1,src:"https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=500&q=80"},
+  {id:11,title:"Downtown alley",cat:"Urban",folder:"all",date:6,src:"https://images.unsplash.com/photo-1480714378408-67cf0d13bc1b?w=500&q=80"},
+  {id:12,title:"Matcha latte",cat:"Food",folder:"all",date:4,src:"https://images.unsplash.com/photo-1556679343-c7306c1976bc?w=500&q=80"},
+];
+
+let folders = [
+  {id:"all", name:"All Photos", fixed:true},
+  {id:"reunian", name:"Reunian 2024", fixed:false},
+  {id:"liburan", name:"Liburan Bali", fixed:false},
+];
+
+photos[2].folder = "reunian";
+photos[5].folder = "reunian";
+photos[1].folder = "liburan";
+photos[6].folder = "liburan";
+photos[3].folder = "liburan";
+
+let activeFolder = "all";
+let sortMode = "newest";
+let query = "";
+let selected = new Set();
+let selectMode = false;
+let lbFiltered = [];
+let lbIdx = 0;
+let modalMode = "new";
+let editFolderId = null;
+
+const folderListEl = document.getElementById("folderList");
+const photoGrid = document.getElementById("photoGrid");
+const folderTitle = document.getElementById("folderTitle");
+const countBadge = document.getElementById("countBadge");
+const emptyState = document.getElementById("emptyState");
+const searchInput = document.getElementById("searchInput");
+const sortBtn = document.getElementById("sortBtn");
+const sortDropdown = document.getElementById("sortDropdown");
+const sortLabel = document.getElementById("sortLabel");
+const selBar = document.getElementById("selBar");
+const selCount = document.getElementById("selCount");
+const lb = document.getElementById("lb");
+const lbImg = document.getElementById("lbImg");
+const lbTitle = document.getElementById("lbTitle");
+const lbSub = document.getElementById("lbSub");
+const folderModal = document.getElementById("folderModal");
+const folderInput = document.getElementById("folderInput");
+const moveModal = document.getElementById("moveModal");
+const moveSelect = document.getElementById("moveSelect");
+
+const sortLabels = {newest:"Newest",oldest:"Oldest",az:"A → Z",za:"Z → A",cat:"Category"};
+
+function iconFolder(fixed) {
+  return fixed
+    ? `<svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>`
+    : `<svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 2h9a2 2 0 0 1 2 2z"/></svg>`;
+}
+
+function countForFolder(fid) {
+  if(fid === "all") return photos.length;
+  return photos.filter(p => p.folder === fid).length;
+}
+
+function renderFolders() {
+  folderListEl.innerHTML = "";
+  folders.forEach(f => {
+    const li = document.createElement("li");
+    li.className = "folder-item" + (f.id === activeFolder ? " active" : "");
+    li.innerHTML = `
+      ${iconFolder(f.fixed)}
+      <span class="folder-name">${f.name}</span>
+      <span class="folder-count">${countForFolder(f.id)}</span>
+      ${!f.fixed ? `<span class="folder-actions">
+        <button class="rename" title="Rename" data-id="${f.id}"><svg width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4z"/></svg></button>
+        <button class="del" title="Delete" data-id="${f.id}"><svg width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg></button>
+      </span>` : ""}
+    `;
+    li.addEventListener("click", (e) => {
+      if(e.target.closest(".rename") || e.target.closest(".del")) return;
+      activeFolder = f.id;
+      query = ""; searchInput.value = "";
+      cancelSelect();
+      renderFolders(); render();
+    });
+    const renameBtn = li.querySelector(".rename");
+    const delBtn = li.querySelector(".del");
+    if(renameBtn) renameBtn.addEventListener("click", e => { e.stopPropagation(); openRenameModal(f.id); });
+    if(delBtn) delBtn.addEventListener("click", e => { e.stopPropagation(); deleteFolder(f.id); });
+    folderListEl.appendChild(li);
+  });
+}
+
+function getFiltered() {
+  let arr = activeFolder === "all" ? [...photos] : photos.filter(p => p.folder === activeFolder);
+  if(query) arr = arr.filter(p => p.title.toLowerCase().includes(query.toLowerCase()) || p.cat.toLowerCase().includes(query.toLowerCase()));
+  if(sortMode === "newest") arr.sort((a,b) => b.date - a.date);
+  else if(sortMode === "oldest") arr.sort((a,b) => a.date - b.date);
+  else if(sortMode === "az") arr.sort((a,b) => a.title.localeCompare(b.title));
+  else if(sortMode === "za") arr.sort((a,b) => b.title.localeCompare(a.title));
+  else if(sortMode === "cat") arr.sort((a,b) => a.cat.localeCompare(b.cat) || a.title.localeCompare(b.title));
+  return arr;
+}
+
+function render() {
+  const arr = getFiltered();
+  lbFiltered = arr;
+  const f = folders.find(x => x.id === activeFolder);
+  folderTitle.textContent = f ? f.name : "All Photos";
+  countBadge.textContent = arr.length + " photo" + (arr.length !== 1 ? "s" : "");
+  photoGrid.innerHTML = "";
+  emptyState.style.display = arr.length ? "none" : "block";
+  arr.forEach((p, i) => {
+    const card = document.createElement("div");
+    card.className = "photo-card";
+    card.dataset.id = p.id;
+    const isSelected = selected.has(p.id);
+    card.innerHTML = `
+      <label class="photo-card-check">
+        <input type="checkbox" ${isSelected ? "checked" : ""} style="width:18px;height:18px;cursor:pointer;">
+      </label>
+      <img src="${p.src}" alt="${p.title}" loading="lazy">
+      <div class="photo-card-meta">
+        <div class="photo-card-title">${p.title}</div>
+        <div class="photo-card-sub">${p.cat}</div>
+      </div>
+    `;
+    if(selectMode) card.classList.add("select-mode");
+    const img = card.querySelector("img");
+    img.addEventListener("click", () => {
+      if(selectMode) { toggleSelect(p.id, card); return; }
+      openLb(i);
+    });
+    const chk = card.querySelector("input[type=checkbox]");
+    chk.addEventListener("change", () => toggleSelect(p.id, card));
+    card.addEventListener("contextmenu", e => { e.preventDefault(); enterSelectMode(); toggleSelect(p.id, card); });
+    photoGrid.appendChild(card);
+  });
+}
+
+function toggleSelect(id, card) {
+  if(selected.has(id)) selected.delete(id);
+  else selected.add(id);
+  const chk = card.querySelector("input[type=checkbox]");
+  if(chk) chk.checked = selected.has(id);
+  updateSelBar();
+}
+
+function enterSelectMode() {
+  selectMode = true;
+  document.querySelectorAll(".photo-card").forEach(c => c.classList.add("select-mode"));
+  updateSelBar();
+}
+
+function cancelSelect() {
+  selectMode = false; selected.clear();
+  selBar.classList.remove("show");
+  document.querySelectorAll(".photo-card").forEach(c => { c.classList.remove("select-mode"); const chk = c.querySelector("input"); if(chk) chk.checked = false; });
+}
+
+function updateSelBar() {
+  if(selected.size > 0) { selectMode = true; selBar.classList.add("show"); }
+  else { selBar.classList.remove("show"); selectMode = false; }
+  selCount.textContent = selected.size + " selected";
+}
+
+document.getElementById("cancelSelBtn").onclick = cancelSelect;
+
+document.getElementById("deleteSelBtn").onclick = () => {
+  if(!selected.size) return;
+  if(confirm(`Delete ${selected.size} photo(s)?`)) {
+    photos = photos.filter(p => !selected.has(p.id));
+    cancelSelect(); renderFolders(); render();
+  }
+};
+
+document.getElementById("moveBtn").onclick = () => {
+  if(!selected.size) return;
+  moveSelect.innerHTML = "";
+  folders.filter(f => f.id !== "all").forEach(f => {
+    const opt = document.createElement("option");
+    opt.value = f.id; opt.textContent = f.name;
+    moveSelect.appendChild(opt);
+  });
+  moveModal.classList.add("open");
+};
+
+document.getElementById("moveCancelBtn").onclick = () => moveModal.classList.remove("open");
+document.getElementById("moveConfirmBtn").onclick = () => {
+  const target = moveSelect.value;
+  photos.forEach(p => { if(selected.has(p.id)) p.folder = target; });
+  moveModal.classList.remove("open");
+  cancelSelect(); renderFolders(); render();
+};
+
+document.getElementById("newFolderBtn").onclick = () => openNewFolderModal();
+
+function openNewFolderModal() {
+  modalMode = "new"; editFolderId = null;
+  document.getElementById("modalTitle").textContent = "New folder";
+  document.getElementById("modalConfirm").textContent = "Create";
+  folderInput.value = ""; folderModal.classList.add("open");
+  setTimeout(() => folderInput.focus(), 50);
+}
+
+function openRenameModal(id) {
+  modalMode = "rename"; editFolderId = id;
+  const f = folders.find(x => x.id === id);
+  document.getElementById("modalTitle").textContent = "Rename folder";
+  document.getElementById("modalConfirm").textContent = "Rename";
+  folderInput.value = f.name; folderModal.classList.add("open");
+  setTimeout(() => folderInput.focus(), 50);
+}
+
+document.getElementById("modalCancel").onclick = () => folderModal.classList.remove("open");
+document.getElementById("modalConfirm").onclick = () => {
+  const name = folderInput.value.trim();
+  if(!name) return;
+  if(modalMode === "new") {
+    const id = "folder_" + Date.now();
+    folders.push({id, name, fixed:false});
+  } else {
+    const f = folders.find(x => x.id === editFolderId);
+    if(f) f.name = name;
+  }
+  folderModal.classList.remove("open");
+  renderFolders(); render();
+};
+folderInput.addEventListener("keydown", e => { if(e.key === "Enter") document.getElementById("modalConfirm").click(); });
+
+function deleteFolder(id) {
+  if(!confirm("Delete this folder? Photos inside will move to All Photos.")) return;
+  photos.forEach(p => { if(p.folder === id) p.folder = "all"; });
+  folders = folders.filter(f => f.id !== id);
+  if(activeFolder === id) activeFolder = "all";
+  renderFolders(); render();
+}
+
+sortBtn.onclick = (e) => { e.stopPropagation(); sortDropdown.classList.toggle("open"); };
+document.addEventListener("click", () => sortDropdown.classList.remove("open"));
+sortDropdown.addEventListener("click", e => e.stopPropagation());
+document.querySelectorAll(".sort-opt").forEach(opt => {
+  opt.onclick = () => {
+    sortMode = opt.dataset.sort;
+    sortLabel.textContent = sortLabels[sortMode];
+    document.querySelectorAll(".sort-opt").forEach(o => { o.classList.remove("active"); o.querySelector("span") && (o.querySelector("span").textContent = ""); });
+    opt.classList.add("active");
+    const chk = opt.querySelector("span"); if(chk) chk.textContent = "✓";
+    sortDropdown.classList.remove("open");
+    render();
+  };
+});
+
+searchInput.oninput = e => { query = e.target.value; render(); };
+
+function openLb(i) {
+  lbIdx = i;
+  const p = lbFiltered[i];
+  lbImg.src = p.src; lbImg.alt = p.title;
+  lbTitle.textContent = p.title;
+  lbSub.textContent = p.cat;
+  lb.classList.add("open");
+}
+document.getElementById("lbClose").onclick = () => lb.classList.remove("open");
+document.getElementById("lbPrev").onclick = () => openLb((lbIdx - 1 + lbFiltered.length) % lbFiltered.length);
+document.getElementById("lbNext").onclick = () => openLb((lbIdx + 1) % lbFiltered.length);
+document.addEventListener("keydown", e => {
+  if(!lb.classList.contains("open")) return;
+  if(e.key === "ArrowLeft") document.getElementById("lbPrev").click();
+  if(e.key === "ArrowRight") document.getElementById("lbNext").click();
+  if(e.key === "Escape") lb.classList.remove("open");
+});
+
+renderFolders();
+render();
+</script>
+</body>
+</html>
